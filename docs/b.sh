@@ -3,7 +3,7 @@
 # wget https://robertt-smg.github.io/ansible-bootstrap/b.sh && bash b.sh
 
 SERVERNAME=${SERVERNAME:-$(hostname)}
-DOMAIN=${DOMAIN:-smg-air-conaos.com}
+DOMAIN=${DOMAIN:-smg-air-conso.com}
 
 if [ -f $SCRIPTPATH/bootstrap.sh ]; then
   source $SCRIPTPATH/bootstrap.sh
