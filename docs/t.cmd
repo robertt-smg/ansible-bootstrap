@@ -82,6 +82,10 @@ if not defined SID (
     goto :eof
 )
 
+rem Strip a domain prefix (e.g. intranet\patrickde -> patrickde) so the
+rem SMG-AIRCONSO.COM\ prefix added later does not double up into an invalid user
+for /f "tokens=2 delims=\" %%A in ("!SAMACCOUNTNAME!") do set "SAMACCOUNTNAME=%%A"
+
 if defined SID (
    echo %SID%> "%TEMPFILE%"
    set "HASH="
@@ -270,7 +274,7 @@ powershell -NoProfile -Command "Get-ChildItem Cert:\CurrentUser\TrustedPublisher
 powershell -NoProfile -Command "Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -match 'rdp-sign' } | ForEach-Object { Remove-Item -Path $_.PSPath -Force }" >nul 2>&1
 
 del "%TEMPFILE%"
-cat "%rdpFile%"
+
 del "%rdpFile%"
 
 :rem ####################################################################################################### EOF
