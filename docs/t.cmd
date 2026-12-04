@@ -1,6 +1,45 @@
 @ECHO OFF
 :REM to install, run this in c:\batch
 :REM curl -o t-sign.cmd https://robertt-smg.github.io/ansible-bootstrap/t-sign.cmd
+
+rem --- self-update ---------------------------------------------------------
+rem At each start, this file gets the published t.cmd. So a new release needs
+rem no visit to each PC.
+rem
+rem cmd reads a batch file line by line from disk. So the copy and the restart
+rem sit on one line, which cmd has already read in full. The restart has no
+rem "call", so the old copy ends on that line.
+rem T_CMD_RESTARTED stops a loop if the copy on disk never matches the download.
+rem It is set before SETLOCAL, so it survives into the new copy.
+rem
+rem A failed download changes nothing. This copy then continues.
+rem T_CMD_NO_UPDATE=1 skips the update, for example to test a local edit.
+if not defined T_CMD_URL set "T_CMD_URL=https://robertt-smg.github.io/ansible-bootstrap/t.cmd"
+
+if defined T_CMD_RESTARTED goto :t_cmd_restarted
+if "%T_CMD_NO_UPDATE%"=="1" goto :t_cmd_update_done
+set "T_CMD_NEW=%TEMP%\t.cmd.%RANDOM%.new"
+rem -f: an HTTP error page must never replace this file.
+curl -sf --connect-timeout 5 --max-time 30 -o "%T_CMD_NEW%" "%T_CMD_URL%"
+if errorlevel 1 goto :t_cmd_update_cleanup
+rem An empty answer is no t.cmd either.
+for %%A in ("%T_CMD_NEW%") do if %%~zA==0 goto :t_cmd_update_cleanup
+fc /b "%T_CMD_NEW%" "%~f0" >nul 2>&1
+if not errorlevel 1 goto :t_cmd_update_cleanup
+echo Updating t.cmd ...
+copy /y "%T_CMD_NEW%" "%~f0" >nul && del "%T_CMD_NEW%" >nul 2>&1 && set "T_CMD_RESTARTED=1" && "%~f0" %*
+echo t.cmd: the update did not complete, continuing with this version
+
+:t_cmd_update_cleanup
+del "%T_CMD_NEW%" >nul 2>&1
+goto :t_cmd_update_done
+
+:t_cmd_restarted
+set "T_CMD_RESTARTED="
+
+:t_cmd_update_done
+set "T_CMD_NEW="
+
 SETLOCAL
 :# Start airQuest Terminal Session (with RDP signing)
 
@@ -85,6 +124,16 @@ if not defined SID (
 rem Strip a domain prefix (e.g. intranet\patrickde -> patrickde) so the
 rem SMG-AIRCONSO.COM\ prefix added later does not double up into an invalid user
 for /f "tokens=2 delims=\" %%A in ("!SAMACCOUNTNAME!") do set "SAMACCOUNTNAME=%%A"
+
+rem --- Keycloak route -------------------------------------------------------
+rem The names in the list sign in through Keycloak, with t-kc.cmd. Only those
+rem names take this route. All other users run this file as before.
+rem A listed user never goes on to the route below, even when t-kc.cmd cannot
+rem be loaded: the broker sets a new RDP password at each sign-in, so the
+rem password of the route below does not work for that account any more.
+set "KC_USER="
+for %%U in (robertt) do if /i "!SAMACCOUNTNAME!"=="%%U" set "KC_USER=1"
+if defined KC_USER goto :kc_route
 
 if defined SID (
    echo %SID%> "%TEMPFILE%"
@@ -276,6 +325,36 @@ powershell -NoProfile -Command "Get-ChildItem Cert:\CurrentUser\My | Where-Objec
 del "%TEMPFILE%"
 
 del "%rdpFile%"
+goto :eof
+
+rem --- Keycloak route -------------------------------------------------------
+:kc_route
+rem t-kc.cmd gets a plain environment, the same as after a double-click.
+endlocal
+endlocal
+set "KC_DIR=C:\tmp\airQuest"
+if not defined FLUXX2AQ_BASE_URL set "FLUXX2AQ_BASE_URL=https://docela.intern.smg-air-conso.com/fluxx"
+set "FLUXX2AQ_AUTH="
+if defined FLUXX2AQ_DL_TOKEN set FLUXX2AQ_AUTH=-H "X-Fluxx2aq-Token: %FLUXX2AQ_DL_TOKEN%"
+rem t-kc.cmd updates itself at each start. So it is only loaded when it is missing.
+rem -f: an HTTP error page must never run as t-kc.cmd.
+if exist "%KC_DIR%\t-kc.cmd" goto :kc_run
+curl -sf --connect-timeout 10 %FLUXX2AQ_AUTH% -o "%KC_DIR%\t-kc.cmd.new" "%FLUXX2AQ_BASE_URL%/t-kc.cmd" || goto :kc_missing
+for %%A in ("%KC_DIR%\t-kc.cmd.new") do if %%~zA==0 goto :kc_missing
+move /y "%KC_DIR%\t-kc.cmd.new" "%KC_DIR%\t-kc.cmd" >nul 2>&1 || goto :kc_missing
+
+:kc_run
+rem No "call": this file ends here, and t-kc.cmd runs in this window.
+"%KC_DIR%\t-kc.cmd"
+goto :eof
+
+:kc_missing
+del "%KC_DIR%\t-kc.cmd.new" >nul 2>&1
+echo t.cmd: t-kc.cmd could not be loaded from
+echo %FLUXX2AQ_BASE_URL%/t-kc.cmd
+echo Connect the ScaleUp VPN and start again.
+pause
+goto :eof
 
 :rem ####################################################################################################### EOF
 goto :eof

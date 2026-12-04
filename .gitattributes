@@ -1,0 +1,4 @@
+# Batch files need CRLF: with LF only, cmd can miss a label in goto and call.
+# "-text" keeps the bytes as they are in the working tree, so GitHub Pages
+# serves CRLF. "text eol=crlf" would store LF, and Pages would serve LF.
+*.cmd -text
