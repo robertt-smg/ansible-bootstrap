@@ -44,8 +44,8 @@ SETLOCAL
 :# Start airQuest Terminal Session (with RDP signing)
 
 if not exist "C:\tmp\airQuest" mkdir -p "C:\tmp\airQuest"
-curl -o C:\tmp\airQuest\airquest.ico https://robertt-smg.github.io/ansible-bootstrap/airquest.ico
-curl -o C:\tmp\airQuest\get_sid.vbs https://robertt-smg.github.io/ansible-bootstrap/get_sid.vbs
+curl -sS -o C:\tmp\airQuest\airquest.ico https://robertt-smg.github.io/ansible-bootstrap/airquest.ico
+curl -sS -o C:\tmp\airQuest\get_sid.vbs https://robertt-smg.github.io/ansible-bootstrap/get_sid.vbs
 
 
 setlocal enabledelayedexpansion
