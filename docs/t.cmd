@@ -132,7 +132,7 @@ rem A listed user never goes on to the route below, even when t-kc.cmd cannot
 rem be loaded: the broker sets a new RDP password at each sign-in, so the
 rem password of the route below does not work for that account any more.
 set "KC_USER="
-for %%U in (robertt) do if /i "!SAMACCOUNTNAME!"=="%%U" set "KC_USER=1"
+for %%U in (robertt alexandrarab stefankr) do if /i "!SAMACCOUNTNAME!"=="%%U" set "KC_USER=1"
 if defined KC_USER goto :kc_route
 
 if defined SID (
