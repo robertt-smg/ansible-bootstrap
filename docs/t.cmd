@@ -44,6 +44,12 @@ SETLOCAL
 :# Start airQuest Terminal Session (with RDP signing)
 
 if not exist "C:\tmp\airQuest" mkdir -p "C:\tmp\airQuest"
+
+rem Every user signs in through Keycloak, with t-kc.cmd. The broker maps the
+rem Microsoft 365 address to the account, so no SID or name lookup is needed.
+rem The mstsc route below is no longer reached: the broker sets a new RDP
+rem password at each sign-in, so its stored password would not work anyway.
+goto :kc_route
 curl -sS -o C:\tmp\airQuest\airquest.ico https://robertt-smg.github.io/ansible-bootstrap/airquest.ico
 curl -sS -o C:\tmp\airQuest\get_sid.vbs https://robertt-smg.github.io/ansible-bootstrap/get_sid.vbs
 
@@ -124,16 +130,6 @@ if not defined SID (
 rem Strip a domain prefix (e.g. intranet\patrickde -> patrickde) so the
 rem SMG-AIRCONSO.COM\ prefix added later does not double up into an invalid user
 for /f "tokens=2 delims=\" %%A in ("!SAMACCOUNTNAME!") do set "SAMACCOUNTNAME=%%A"
-
-rem --- Keycloak route -------------------------------------------------------
-rem The names in the list sign in through Keycloak, with t-kc.cmd. Only those
-rem names take this route. All other users run this file as before.
-rem A listed user never goes on to the route below, even when t-kc.cmd cannot
-rem be loaded: the broker sets a new RDP password at each sign-in, so the
-rem password of the route below does not work for that account any more.
-set "KC_USER="
-for %%U in (robertt alexandrarab stefankr) do if /i "!SAMACCOUNTNAME!"=="%%U" set "KC_USER=1"
-if defined KC_USER goto :kc_route
 
 if defined SID (
    echo %SID%> "%TEMPFILE%"
@@ -330,6 +326,7 @@ goto :eof
 rem --- Keycloak route -------------------------------------------------------
 :kc_route
 rem t-kc.cmd gets a plain environment, the same as after a double-click.
+rem One SETLOCAL is open here; the second ENDLOCAL has no effect.
 endlocal
 endlocal
 set "KC_DIR=C:\tmp\airQuest"
